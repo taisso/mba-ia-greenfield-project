@@ -3,12 +3,12 @@ kind: phase
 name: phase-03-videos
 sources_mtime:
   docs/project-plan.md: "2026-12-31T11:04:15-03:00"
-  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-31T11:33:44-03:00"
+  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-31T11:35:42-03:00"
   docs/decisions/technical-decisions-openapi-docs-nestjs.md: "2026-12-31T11:04:15-03:00"
   docs/phases/phase-01-configuracao-base/context.md: "2026-12-31T11:04:15-03:00"
   docs/phases/phase-02-auth/context.md: "2026-12-31T11:04:15-03:00"
   .claude/skills/testing-guide-nestjs-project/SKILL.md: "2026-12-31T11:04:15-03:00"
-  docs/phases/phase-03-videos/library-refs.md: "2026-12-31T11:33:44-03:00"
+  docs/phases/phase-03-videos/library-refs.md: "2026-12-31T11:39:31-03:00"
 ---
 
 # phase-03-videos — Context

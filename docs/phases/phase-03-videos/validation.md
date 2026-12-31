@@ -1,24 +1,29 @@
 ---
 kind: phase
 name: phase-03-videos
-status: dirty
-issue_count: 4
+status: clean
+issue_count: 0
 sources_mtime:
-  docs/phases/phase-03-videos/context.md: "2026-12-31T11:31:27-03:00"
-  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-31T11:30:31-03:00"
+  docs/phases/phase-03-videos/context.md: "2026-12-31T11:39:31-03:00"
+  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-31T11:35:42-03:00"
+  docs/phases/phase-03-videos/library-refs.md: "2026-12-31T11:39:31-03:00"
 issues:
   - id: AMB-1
-    status: open
+    status: resolved
     summary: "Accepted video formats are not defined"
+    resolved_by: phase-03-videos/TD-06
   - id: DG-1
-    status: open
+    status: resolved
     summary: "Definition of Done is not green on the inherited baseline"
+    resolved_by: clarification
   - id: ICC-1
-    status: open
+    status: resolved
     summary: "Global 10 req/min throttler blocks 10GB uploads and playback"
+    resolved_by: phase-03-videos/TD-02
   - id: OQ-1
-    status: open
+    status: resolved
     summary: "TD-10 pending - read access before visibility exists"
+    resolved_by: phase-03-videos/TD-10
 advisories: []
 ---
 
@@ -32,7 +37,7 @@ _None._
 
 ### Ambiguities
 
-- **AMB-1** — "Upload de vídeos com suporte a arquivos de até 10GB" fixes the size but not which formats count as a video. TD-06 and TD-10 both rely on an allowlist (container formats for FFmpeg, content types when signing) that no source defines. Explicit choice: name the accepted formats, in TD-06.
+_None._
 
 ### Missing Decisions
 
@@ -40,15 +45,15 @@ _None._
 
 ### Dependency Gaps
 
-- **DG-1** — The phase must close with the full Definition of Done, but the baseline inherited from Fase 02 already fails it before any change: `eslint` reports 150 errors in 11 files, and `src/database/migrations.integration-spec.ts` fails on any already-migrated database (it drops the tables but not `verification_tokens_type_enum`), then leaves its connection open so Jest never exits. Explicit choice: where and how this baseline is repaired.
+_None._
 
 ### Inherited Constraint Conflicts
 
-- **ICC-1** — TD-02 needs up to 160 signed part URLs per 10GB file and TD-08 sends every playback through the API, while `phase-02-auth/TD-08` is implemented as a global guard of 10 requests per minute per IP. Its own rationale scopes the limit to auth endpoints. Explicit choice: how the videos routes relate to that limit.
+_None._
 
 ### Unresolved Open Questions
 
-- **OQ-1** — TD-10 pending — Read Access Before Visibility Exists. Resolution: fill the **Decision:** field of TD-10 in `docs/decisions/technical-decisions-phase-03-videos.md`, then re-run /plan-validate 03.
+_None._
 
 ### UI Coverage Gaps
 
@@ -56,4 +61,7 @@ _None._
 
 ## Resolved Issues
 
-_No issues resolved yet._
+- **AMB-1** _(resolved_by phase-03-videos/TD-06)_ — Accepted video formats were not defined. Fixed as MP4, MOV, WebM and MKV in the TD-06 revision, for both the upload content types and the FFmpeg demuxers.
+- **DG-1** _(resolved_by clarification)_ — The inherited baseline failed the Definition of Done. Repaired outside this phase, in branch `bugfix/baseline-lint-e-migrations` merged into `dev`: lint at zero errors without changing any ESLint rule, migrations suite independent of the database's prior state, and both Jest configs serialized (144 unit/integration and 52 e2e tests passing).
+- **ICC-1** _(resolved_by phase-03-videos/TD-02)_ — The global limit of 10 requests per minute conflicted with multipart uploads and playback. The TD-02 revision signs part URLs in batches of up to 100 and gives the videos routes their own limit of 120 requests per minute; auth limits are unchanged.
+- **OQ-1** _(resolved_by phase-03-videos/TD-10)_ — Read access before visibility exists. Decided: `ready` videos are readable by anyone with the link, with the safeguards listed in TD-10; other states only by the owner.

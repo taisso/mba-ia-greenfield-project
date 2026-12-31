@@ -30,7 +30,7 @@ Context7 excerpts for the libraries decided in this phase. Versions checked on n
 
 ---
 
-## @nestjs/bullmq
+### @nestjs/bullmq
 
 **Decided in:** `phase-03-videos/TD-01`. Peer range of 11.0.5: `@nestjs/core ^10 || ^11`, `bullmq ^3 || ^4 || ^5 || ^6`. The 12.x line targets NestJS 12 and is not used.
 
@@ -58,7 +58,7 @@ constructor(@InjectQueue('audio') private audioQueue: Queue) {}
 - The queue name is the injection token and must be identical in producer and consumer.
 - A class with `@Processor` starts a worker wherever its module is imported, so the processor must live only in the worker's module tree (TD-05).
 
-## bullmq
+### bullmq
 
 **Decided in:** `phase-03-videos/TD-01`. Ships CommonJS (`dist/cjs`), compatible with this project's ts-jest setup.
 
@@ -70,11 +70,11 @@ constructor(@InjectQueue('audio') private audioQueue: Queue) {}
 - **Stalled jobs:** the worker renews a lock per job (30s by default). If the process dies, the job returns to the queue; past `maxStalledCount` (default 1) it fails.
 - **Redis:** `maxmemory-policy` must be `noeviction`, the only setting BullMQ supports safely.
 
-## ioredis
+### ioredis
 
 **Decided in:** `phase-03-videos/TD-01`. Peer dependency of `bullmq` 6 (`>=5.0.0`). The 5.x line is the one BullMQ 5 bundled; not imported directly by application code.
 
-## @aws-sdk/client-s3 and @aws-sdk/s3-request-presigner
+### @aws-sdk/client-s3 and @aws-sdk/s3-request-presigner
 
 **Decided in:** `phase-03-videos/TD-02`; also used by TD-03, TD-06 and TD-08. Both packages must stay on the same version.
 
@@ -98,3 +98,4 @@ const url = await getSignedUrl(
 - Multipart sequence: `CreateMultipartUpload` → `UploadPart` (one per part) → `ListParts` (paginated: `IsTruncated`, `NextPartNumberMarker`) → `CompleteMultipartUpload` with `{ PartNumber, ETag }` in ascending order.
 - Repeating `CompleteMultipartUpload` after success fails with `NoSuchUpload` (observed in the spike).
 - S3 limits: parts from 5 MiB to 5 GiB (the last may be smaller), at most 10,000 parts.
+- **Exact part size enforced by storage:** signing with `new UploadPartCommand({ ..., ContentLength })` and `{ signableHeaders: new Set(['host', 'content-length']) }` puts `content-length` in `X-Amz-SignedHeaders`. Observed on 2026-12-31 against the TD-04 image: a part with the signed size returns 200; smaller or larger bodies return 403.
