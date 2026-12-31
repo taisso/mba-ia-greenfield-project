@@ -1,0 +1,61 @@
+# phase-03-videos — Progress
+
+**Status:** in_progress
+**SIs:** 1/11 completed
+
+### SI-03.1 — Preparar Infraestrutura, Dependências e Configuração
+- **Status:** completed
+- **Tests:** 9 passing (env.validation.integration-spec.ts)
+- **Observations:**
+  - Image `pgsty/minio` ships `mc` and `curl`, so the healthcheck and the `storage-init` one-shot reuse it with no extra image.
+  - Redis is not published on the host: only the API, the worker and the tests use it.
+
+### SI-03.2 — Criar StorageModule
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
+
+### SI-03.3 — Criar Entidade Video e Migration
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
+
+### SI-03.4 — Criar VideosService (Cadastro, Acesso e Transições)
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
+
+### SI-03.5 — Criar Fila de Processamento
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
+
+### SI-03.6 — Expor Início e Retomada do Upload
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
+
+### SI-03.7 — Concluir Upload e Enfileirar Processamento
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
+
+### SI-03.8 — Criar FfmpegService
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
+
+### SI-03.9 — Criar Worker de Vídeo
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
+
+### SI-03.10 — Expor Consulta, Streaming, Download e Thumbnail
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
+
+### SI-03.11 — Validar o Fluxo Completo e Atualizar a Documentação
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
