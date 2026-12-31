@@ -37,89 +37,52 @@ How each external system is handled in tests. These strategies were confirmed wi
 
 ---
 
-## Object Storage — Local Filesystem
+## Object Storage — Real (Docker)
 
-**Strategy:** Local filesystem storage in development and tests. S3 in production.
+**Strategy:** Real S3-compatible storage via the Docker `minio` service. S3 in production, through the same `StorageService`.
 
 **Approach:**
-- The storage layer should use an abstraction (e.g., `StorageService` interface) that allows switching between local filesystem and S3
-- In tests, use the local filesystem adapter — no mocking needed
-- Use a temporary directory for test uploads: `os.tmpdir()` or a dedicated `test-uploads/` directory
-- Clean up test files in `afterAll`
+- No filesystem adapter and no SDK mock: presigned URLs, multipart uploads and range requests only exist on a real server
+- Unit tests of services that *use* storage mock `StorageService` at the module boundary
+- `src/test/setup-env.ts` points `S3_PUBLIC_ENDPOINT` to the internal address, so tests can call the URLs meant for clients
+- Helpers in `src/test/storage.ts`: `putToSignedUrl`, `deleteStoragePrefix`, `abortUpload`
 
-**Setup pattern:**
+**Test isolation:** the bucket is shared with development. Write under a prefix the test owns and delete it in `afterAll`:
+
 ```typescript
-// In test module setup
-{
-  provide: 'STORAGE_CONFIG',
-  useValue: {
-    driver: 'local',
-    basePath: path.join(os.tmpdir(), 'streamtube-test-uploads'),
-  },
-}
-```
+const prefix = `test/${randomUUID()}`;
 
-**Integration test:**
-```typescript
-import * as fs from 'fs';
-import * as path from 'path';
-import * as os from 'os';
-
-describe('StorageService (integration)', () => {
-  const testDir = path.join(os.tmpdir(), 'streamtube-test-uploads');
-
-  afterAll(() => {
-    fs.rmSync(testDir, { recursive: true, force: true });
-  });
-
-  it('should upload and retrieve a file', async () => {
-    const buffer = Buffer.from('test content');
-    const key = await storageService.upload(buffer, 'test.txt');
-
-    const retrieved = await storageService.get(key);
-    expect(retrieved.toString()).toBe('test content');
-  });
+afterAll(async () => {
+  await deleteStoragePrefix(prefix);
 });
 ```
+
+**Video fixtures:** `src/test/media.ts` generates small files with the real FFmpeg. Do not commit binary videos.
 
 ---
 
 ## Message Queue — Real (Docker)
 
-**Strategy:** Real message broker in Docker. The specific technology is TBD per the architecture diagram (likely BullMQ with Redis or RabbitMQ).
+**Strategy:** Real BullMQ on the Docker `redis` service.
 
-**When the queue technology is chosen, configure:**
-- A queue broker service in `compose.yaml` (e.g., Redis for BullMQ, RabbitMQ for AMQP)
-- Test isolation: use dedicated test queues or clean queues between tests
-- For publisher tests: assert the job is enqueued with correct data
-- For consumer tests: submit a job and assert the processing outcome
+**Approach:**
+- `src/test/setup-env.ts` sets a dedicated `QUEUE_PREFIX`. Without it, the `video-worker` container would consume the jobs of the tests
+- For publisher tests: assert the job is enqueued with the correct data
+- For consumer tests: boot `WorkerModule`, submit a job and assert the outcome in the database
+- Clear the queue between tests
 
-**Setup pattern (BullMQ example):**
+**Setup pattern:**
 ```typescript
-// In test module
-BullModule.forRoot({
-  connection: {
-    host: process.env.REDIS_HOST ?? 'localhost',
-    port: Number(process.env.REDIS_PORT ?? 6379),
-  },
-}),
-BullModule.registerQueue({ name: 'video-processing' }),
-```
+const queue = module.get<Queue>(getQueueToken(VIDEO_PROCESSING_QUEUE), {
+  strict: false,
+});
 
-```typescript
-describe('VideoService (integration - queue)', () => {
-  it('should enqueue a processing job on upload', async () => {
-    await videoService.upload(videoData);
-
-    const queue = module.get<Queue>(getQueueToken('video-processing'));
-    const jobs = await queue.getJobs(['waiting']);
-    expect(jobs).toHaveLength(1);
-    expect(jobs[0].data).toEqual(
-      expect.objectContaining({ videoId: expect.any(String) }),
-    );
-  });
+beforeEach(async () => {
+  await queue.obliterate({ force: true });
 });
 ```
+
+**Example:** `src/video-processing/video-processing.processor.integration-spec.ts`
 
 ---
 
