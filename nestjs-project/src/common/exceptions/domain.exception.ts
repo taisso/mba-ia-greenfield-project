@@ -48,3 +48,53 @@ export class TokenReuseDetectedException extends DomainException {
     );
   }
 }
+
+export class VideoNotFoundException extends DomainException {
+  constructor() {
+    super('VIDEO_NOT_FOUND', 404, 'Video not found');
+  }
+}
+
+export class VideoNotReadyException extends DomainException {
+  constructor() {
+    super('VIDEO_NOT_READY', 409, 'Video is not ready yet');
+  }
+}
+
+export class InvalidUploadPartException extends DomainException {
+  constructor() {
+    super(
+      'INVALID_UPLOAD_PART',
+      400,
+      'Part number is outside the range of this upload',
+    );
+  }
+}
+
+export class UploadIncompleteException extends DomainException {
+  constructor() {
+    super('UPLOAD_INCOMPLETE', 409, 'Some parts have not been uploaded yet');
+  }
+}
+
+export class UploadAlreadyCompletedException extends DomainException {
+  constructor() {
+    super('UPLOAD_ALREADY_COMPLETED', 409, 'Upload has already been completed');
+  }
+}
+
+export class UploadExpiredException extends DomainException {
+  constructor() {
+    super('UPLOAD_EXPIRED', 410, 'Upload has expired — start a new one');
+  }
+}
+
+export class ProcessingUnavailableException extends DomainException {
+  constructor() {
+    super(
+      'PROCESSING_UNAVAILABLE',
+      503,
+      'Video processing is temporarily unavailable — try again',
+    );
+  }
+}

@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 3/11 completed
+**SIs:** 4/11 completed
 
 ### SI-03.1 — Preparar Infraestrutura, Dependências e Configuração
 - **Status:** completed
@@ -24,9 +24,11 @@
   - Every suite that lists entities explicitly had to include `Video` for the same reason.
 
 ### SI-03.4 — Criar VideosService (Cadastro, Acesso e Transições)
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 34 new passing (public-id.util.spec.ts: 2, videos.service.spec.ts: 16, videos.service.integration-spec.ts: 13, videos.module.spec.ts: 1, channels.service.integration-spec.ts: 2)
+- **Observations:**
+  - `VideosModule` imports `UsersModule` because the `Channel` relation to `User` must be registered in any process that loads `Video`, including the worker.
+  - `findForProcessing` takes a shared row lock: the job is published before the completing transaction commits, and the lock makes a fast worker wait for that commit.
 
 ### SI-03.5 — Criar Fila de Processamento
 - **Status:** pending
