@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 5/11 completed
+**SIs:** 7/11 completed
 
 ### SI-03.1 — Preparar Infraestrutura, Dependências e Configuração
 - **Status:** completed
@@ -37,14 +37,18 @@
   - With Redis unreachable the client buffers `add` indefinitely, so the producer applies its own 5s timeout. A job published late is harmless: the worker ignores videos that are not `processing`.
 
 ### SI-03.6 — Expor Início e Retomada do Upload
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 41 passing together with SI-03.7 (video-uploads.service.spec.ts: 20 unit, video-uploads.service.integration-spec.ts: 4, videos-upload.e2e-spec.ts: 21 e2e; storage and module suites updated)
+- **Observations:**
+  - `filename` and `title` also reject control characters: a null byte would otherwise reach PostgreSQL as a 500. Added to `Validation Rules` in the plan.
+  - `test/helpers/create-e2e-app.ts` reproduces the global config of `main.ts` for the videos e2e suites.
 
 ### SI-03.7 — Concluir Upload e Enfileirar Processamento
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** covered by the suites listed in SI-03.6
+- **Observations:**
+  - `completeMultipartUpload` reports a vanished upload instead of throwing, so two simultaneous completions resolve to one 202 and one 409 rather than a 500.
+  - Committed together with SI-03.6: both live in `VideoUploadsService` and `VideosController`.
 
 ### SI-03.8 — Criar FfmpegService
 - **Status:** pending

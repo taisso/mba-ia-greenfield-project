@@ -2,15 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { ConfigModule, type ConfigType } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import storageConfig from '../config/storage.config';
-import { deleteStoragePrefix } from '../test/storage';
+import { deleteStoragePrefix, putToSignedUrl } from '../test/storage';
 import { StorageModule } from './storage.module';
 import { StorageService } from './storage.service';
 
 // Smallest part S3 accepts for every part but the last.
 const MIN_PART_SIZE = 5 * 1024 * 1024;
-
-const put = (url: string, body: Buffer) =>
-  fetch(url, { method: 'PUT', body: new Uint8Array(body) });
 
 describe('StorageService (integration)', () => {
   const prefix = `test/${randomUUID()}`;
@@ -47,14 +44,18 @@ describe('StorageService (integration)', () => {
       60,
     );
 
-    expect((await put(two.url, last)).status).toBe(200);
+    expect((await putToSignedUrl(two.url, last)).status).toBe(200);
     expect(await storage.listUploadedParts(key, uploadId)).toEqual([
       expect.objectContaining({ partNumber: 2, sizeBytes: last.length }),
     ]);
-    expect((await put(one.url, first)).status).toBe(200);
+    expect((await putToSignedUrl(one.url, first)).status).toBe(200);
 
     const parts = await storage.listUploadedParts(key, uploadId);
-    await storage.completeMultipartUpload(key, uploadId, parts!.reverse());
+    const complete = () =>
+      storage.completeMultipartUpload(key, uploadId, parts!.reverse());
+
+    expect(await complete()).toBe(true);
+    expect(await complete()).toBe(false);
 
     expect(await storage.getObjectSize(key)).toBe(first.length + last.length);
     expect(await storage.listUploadedParts(key, uploadId)).toBeNull();
@@ -70,9 +71,13 @@ describe('StorageService (integration)', () => {
       60,
     );
 
-    expect((await put(part.url, Buffer.alloc(99))).status).toBe(403);
-    expect((await put(part.url, Buffer.alloc(101))).status).toBe(403);
-    expect((await put(part.url, Buffer.alloc(100))).status).toBe(200);
+    expect((await putToSignedUrl(part.url, Buffer.alloc(99))).status).toBe(403);
+    expect((await putToSignedUrl(part.url, Buffer.alloc(101))).status).toBe(
+      403,
+    );
+    expect((await putToSignedUrl(part.url, Buffer.alloc(100))).status).toBe(
+      200,
+    );
   });
 
   it('should serve ranges with the content type and disposition fixed by the signature', async () => {

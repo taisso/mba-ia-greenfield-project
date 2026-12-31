@@ -124,23 +124,33 @@ export class StorageService implements OnModuleDestroy {
     return parts;
   }
 
+  /** Returns `false` when the upload was already completed, aborted or expired. */
   async completeMultipartUpload(
     key: string,
     uploadId: string,
     parts: UploadedPart[],
-  ): Promise<void> {
-    await this.client.send(
-      new CompleteMultipartUploadCommand({
-        Bucket: this.bucket,
-        Key: key,
-        UploadId: uploadId,
-        MultipartUpload: {
-          Parts: [...parts]
-            .sort((a, b) => a.partNumber - b.partNumber)
-            .map((part) => ({ PartNumber: part.partNumber, ETag: part.etag })),
-        },
-      }),
-    );
+  ): Promise<boolean> {
+    try {
+      await this.client.send(
+        new CompleteMultipartUploadCommand({
+          Bucket: this.bucket,
+          Key: key,
+          UploadId: uploadId,
+          MultipartUpload: {
+            Parts: [...parts]
+              .sort((a, b) => a.partNumber - b.partNumber)
+              .map((part) => ({
+                PartNumber: part.partNumber,
+                ETag: part.etag,
+              })),
+          },
+        }),
+      );
+      return true;
+    } catch (err) {
+      if (isS3Error(err, S3_ERROR_NAMES.NO_SUCH_UPLOAD)) return false;
+      throw err;
+    }
   }
 
   /** Returns `null` when the object does not exist. */

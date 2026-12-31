@@ -544,10 +544,10 @@ Rotas de vídeo têm limite próprio de 120 requisições por minuto por IP em c
 
 | Field | Rule |
 |-------|------|
-| filename | string não vazia, máximo 255 caracteres |
+| filename | string não vazia, sem caracteres de controle, máximo 255 caracteres |
 | content_type | `video/mp4`, `video/quicktime`, `video/webm` ou `video/x-matroska` |
 | size_bytes | inteiro, mínimo 1, máximo 10737418240 |
-| title | string não vazia, máximo 100 caracteres |
+| title | string não vazia, sem caracteres de controle, máximo 100 caracteres |
 | part_numbers | 1 a 100 inteiros únicos, mínimo 1 |
 
 ---
