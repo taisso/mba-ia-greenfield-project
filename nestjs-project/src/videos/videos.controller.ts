@@ -2,10 +2,13 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
   Post,
+  Redirect,
+  type HttpRedirectResponse,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -17,6 +20,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import type { JwtPayload } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { OptionalAuth } from '../auth/decorators/optional-auth.decorator';
 import { ApiErrorEnvelope } from '../common/openapi/api-error-envelope.dto';
 import { CreateVideoDto } from './dto/create-video.dto';
 import { SignUploadPartsDto } from './dto/sign-upload-parts.dto';
@@ -26,14 +30,20 @@ import {
   SignUploadPartsResponseDto,
   UploadProgressResponseDto,
 } from './dto/video-upload-response.dto';
+import { VideoDeliveryService } from './video-delivery.service';
 import { VideoUploadsService } from './video-uploads.service';
 import { VIDEO_THROTTLE, VIDEO_UPLOAD } from './videos.constants';
+import { VideosService } from './videos.service';
 
 @ApiTags('videos')
 @Throttle(VIDEO_THROTTLE)
 @Controller('videos')
 export class VideosController {
-  constructor(private readonly videoUploadsService: VideoUploadsService) {}
+  constructor(
+    private readonly videosService: VideosService,
+    private readonly videoUploadsService: VideoUploadsService,
+    private readonly videoDeliveryService: VideoDeliveryService,
+  ) {}
 
   @Post()
   @ApiBearerAuth('access-token')
@@ -220,5 +230,143 @@ export class VideosController {
   ): Promise<VideoResponseDto> {
     const video = await this.videoUploadsService.complete(publicId, user.sub);
     return VideoResponseDto.from(video, { isOwner: true });
+  }
+
+  @Get(':publicId')
+  @OptionalAuth()
+  @ApiBearerAuth('access-token')
+  @ApiOperation({
+    summary: 'Get a video',
+    description:
+      'Ready videos are public. The owner, when authenticated, also sees videos in any other status and the reason of a failure.',
+  })
+  @ApiResponse({ status: 200, description: 'Video', type: VideoResponseDto })
+  @ApiResponse({
+    status: 401,
+    description: 'A token was sent and it is invalid',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Video not found, or not ready and not owned by the requester',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  async findOne(
+    @Param('publicId') publicId: string,
+    @CurrentUser() user?: JwtPayload,
+  ): Promise<VideoResponseDto> {
+    const video = await this.videosService.findReadable(publicId, user?.sub);
+    return VideoResponseDto.from(video, {
+      isOwner: this.videosService.isOwner(video, user?.sub),
+    });
+  }
+
+  @Get(':publicId/stream')
+  @OptionalAuth()
+  @Redirect()
+  @Header('Cache-Control', 'no-store')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({
+    summary: 'Stream a video',
+    description:
+      'Redirects to a temporary storage URL that supports range requests, so playback starts without the whole file. Can be used directly as the source of a video element.',
+  })
+  @ApiResponse({ status: 302, description: 'Redirect to the storage' })
+  @ApiResponse({
+    status: 401,
+    description: 'A token was sent and it is invalid',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Video not found, or not ready and not owned by the requester',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'The requester owns the video, but it is not ready',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  async stream(
+    @Param('publicId') publicId: string,
+    @CurrentUser() user?: JwtPayload,
+  ): Promise<HttpRedirectResponse> {
+    return this.redirectTo(
+      await this.videoDeliveryService.getStreamUrl(publicId, user?.sub),
+    );
+  }
+
+  @Get(':publicId/download')
+  @OptionalAuth()
+  @Redirect()
+  @Header('Cache-Control', 'no-store')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({
+    summary: 'Download a video',
+    description:
+      'Redirects to a temporary storage URL that sends the original file as an attachment.',
+  })
+  @ApiResponse({ status: 302, description: 'Redirect to the storage' })
+  @ApiResponse({
+    status: 401,
+    description: 'A token was sent and it is invalid',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Video not found, or not ready and not owned by the requester',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'The requester owns the video, but it is not ready',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  async download(
+    @Param('publicId') publicId: string,
+    @CurrentUser() user?: JwtPayload,
+  ): Promise<HttpRedirectResponse> {
+    return this.redirectTo(
+      await this.videoDeliveryService.getDownloadUrl(publicId, user?.sub),
+    );
+  }
+
+  @Get(':publicId/thumbnail')
+  @OptionalAuth()
+  @Redirect()
+  @Header('Cache-Control', 'no-store')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({
+    summary: 'Get the thumbnail of a video',
+    description:
+      'Redirects to a temporary storage URL of the JPEG generated from a frame of the video.',
+  })
+  @ApiResponse({ status: 302, description: 'Redirect to the storage' })
+  @ApiResponse({
+    status: 401,
+    description: 'A token was sent and it is invalid',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Video not found, or not ready and not owned by the requester',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'The requester owns the video, but it is not ready',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  async thumbnail(
+    @Param('publicId') publicId: string,
+    @CurrentUser() user?: JwtPayload,
+  ): Promise<HttpRedirectResponse> {
+    return this.redirectTo(
+      await this.videoDeliveryService.getThumbnailUrl(publicId, user?.sub),
+    );
+  }
+
+  private redirectTo(url: string): HttpRedirectResponse {
+    return { url, statusCode: HttpStatus.FOUND };
   }
 }

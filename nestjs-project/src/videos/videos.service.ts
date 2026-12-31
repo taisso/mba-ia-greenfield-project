@@ -12,7 +12,7 @@ import {
   VideoStatus,
   type VideoMetadata,
 } from './entities/video.entity';
-import { generatePublicId } from './public-id.util';
+import { generatePublicId, isPublicId } from './public-id.util';
 
 const PUBLIC_ID_COLUMN = 'public_id';
 const MAX_PUBLIC_ID_ATTEMPTS = 5;
@@ -65,6 +65,7 @@ export class VideosService {
 
   /** The owner's video, including its `upload_id`. Anyone else gets "not found". */
   async findOwned(publicId: string, userId: string): Promise<Video> {
+    if (!isPublicId(publicId)) throw new VideoNotFoundException();
     const video = await this.videoRepository
       .createQueryBuilder('video')
       .addSelect('video.upload_id')
@@ -79,6 +80,7 @@ export class VideosService {
 
   /** Ready videos are public; any other status is visible only to the owner. */
   async findReadable(publicId: string, userId?: string): Promise<Video> {
+    if (!isPublicId(publicId)) throw new VideoNotFoundException();
     const video = await this.videoRepository.findOne({
       where: { public_id: publicId },
       relations: ['channel'],

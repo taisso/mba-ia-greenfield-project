@@ -6,6 +6,7 @@ import { Video, VideoStatus } from './entities/video.entity';
 import { VideosService, type NewDraft } from './videos.service';
 
 const OWNER = 'owner-id';
+const PUBLIC_ID = 'dQw4w9WgXcQ';
 
 const uniqueViolation = (column: string) =>
   Object.assign(new QueryFailedError('INSERT', [], new Error()), {
@@ -88,7 +89,7 @@ describe('VideosService', () => {
         repository.findOne.mockResolvedValue(video(VideoStatus.READY));
 
         await expect(
-          service.findReadable('public', reader),
+          service.findReadable(PUBLIC_ID, reader),
         ).resolves.toBeDefined();
       },
     );
@@ -104,24 +105,31 @@ describe('VideosService', () => {
 
       it('should return it to the owner', async () => {
         await expect(
-          service.findReadable('public', OWNER),
+          service.findReadable(PUBLIC_ID, OWNER),
         ).resolves.toBeDefined();
       });
 
       it.each([undefined, 'someone-else'])(
         'should look missing to reader %s',
         async (reader) => {
-          await expect(service.findReadable('public', reader)).rejects.toThrow(
+          await expect(service.findReadable(PUBLIC_ID, reader)).rejects.toThrow(
             VideoNotFoundException,
           );
         },
       );
     });
 
+    it('should not query the database for a malformed id', async () => {
+      await expect(service.findReadable('a\u0000b')).rejects.toThrow(
+        VideoNotFoundException,
+      );
+      expect(repository.findOne).not.toHaveBeenCalled();
+    });
+
     it('should throw when the video does not exist', async () => {
       repository.findOne.mockResolvedValue(null);
 
-      await expect(service.findReadable('public')).rejects.toThrow(
+      await expect(service.findReadable(PUBLIC_ID)).rejects.toThrow(
         VideoNotFoundException,
       );
     });

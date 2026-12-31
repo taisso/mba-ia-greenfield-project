@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 9/11 completed
+**SIs:** 10/11 completed
 
 ### SI-03.1 — Preparar Infraestrutura, Dependências e Configuração
 - **Status:** completed
@@ -65,8 +65,8 @@
   - Known limit: if PostgreSQL is down at the exact moment the last attempt fails, the error is only logged and the video stays `processing`.
 
 ### SI-03.10 — Expor Consulta, Streaming, Download e Thumbnail
-- **Status:** pending
-- **Tests:** —
+- **Status:** completed
+- **Tests:** TBD
 - **Observations:** none
 
 ### SI-03.11 — Validar o Fluxo Completo e Atualizar a Documentação

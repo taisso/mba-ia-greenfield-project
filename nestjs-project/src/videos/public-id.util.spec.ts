@@ -1,4 +1,4 @@
-import { generatePublicId } from './public-id.util';
+import { generatePublicId, isPublicId } from './public-id.util';
 
 describe('generatePublicId', () => {
   it('should produce 11 URL-safe characters', () => {
@@ -11,4 +11,17 @@ describe('generatePublicId', () => {
     const ids = Array.from({ length: 10_000 }, generatePublicId);
     expect(new Set(ids).size).toBe(ids.length);
   });
+});
+
+describe('isPublicId', () => {
+  it('should accept generated ids', () => {
+    expect(isPublicId(generatePublicId())).toBe(true);
+  });
+
+  it.each(['', 'short', 'far-too-long-id', 'abc\u0000efghij', 'abcdefghij\n'])(
+    'should reject %j',
+    (value) => {
+      expect(isPublicId(value)).toBe(false);
+    },
+  );
 });
