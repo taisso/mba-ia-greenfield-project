@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 7/11 completed
+**SIs:** 8/11 completed
 
 ### SI-03.1 — Preparar Infraestrutura, Dependências e Configuração
 - **Status:** completed
@@ -51,9 +51,11 @@
   - Committed together with SI-03.6: both live in `VideoUploadsService` and `VideosController`.
 
 ### SI-03.8 — Criar FfmpegService
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 17 passing (process-runner.spec.ts: 7 unit, ffmpeg.service.integration-spec.ts: 10 against the real binaries)
+- **Observations:**
+  - Checked by hand that the guard matters: without the allowlists `ffprobe` did request the address inside a disguised playlist; with them it made no request.
+  - Videos whose container declares no duration (typical of raw browser `MediaRecorder` WebM) are rejected as `INVALID_VIDEO`, since the plan requires a duration.
 
 ### SI-03.9 — Criar Worker de Vídeo
 - **Status:** pending
