@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 4/11 completed
+**SIs:** 5/11 completed
 
 ### SI-03.1 — Preparar Infraestrutura, Dependências e Configuração
 - **Status:** completed
@@ -31,9 +31,10 @@
   - `findForProcessing` takes a shared row lock: the job is published before the completing transaction commits, and the lock makes a fast worker wait for that commit.
 
 ### SI-03.5 — Criar Fila de Processamento
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 4 passing (video-processing.producer.integration-spec.ts: 3 against Redis, queue.module.spec.ts: 1)
+- **Observations:**
+  - With Redis unreachable the client buffers `add` indefinitely, so the producer applies its own 5s timeout. A job published late is harmless: the worker ignores videos that are not `processing`.
 
 ### SI-03.6 — Expor Início e Retomada do Upload
 - **Status:** pending
