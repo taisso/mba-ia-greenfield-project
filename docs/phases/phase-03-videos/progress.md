@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 1/11 completed
+**SIs:** 2/11 completed
 
 ### SI-03.1 — Preparar Infraestrutura, Dependências e Configuração
 - **Status:** completed
@@ -11,9 +11,10 @@
   - Redis is not published on the host: only the API, the worker and the tests use it.
 
 ### SI-03.2 — Criar StorageModule
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 7 passing (storage.service.integration-spec.ts: 6 integration against MinIO, storage.module.spec.ts: 1 unit)
+- **Observations:**
+  - Part URLs sign `content-length`, so the storage itself refuses parts larger or smaller than declared (403).
 
 ### SI-03.3 — Criar Entidade Video e Migration
 - **Status:** pending
