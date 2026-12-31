@@ -17,6 +17,33 @@ services:
       storage-init:
         condition: service_completed_successfully
 
+  # Consumes the processing queue. Same image and code as the API, separate
+  # process. Waits for `npm install` on a fresh clone.
+  video-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    init: true
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - |
+        until [ -f node_modules/.package-lock.json ]; do
+          echo "Waiting for dependencies: docker compose exec nestjs-api npm install"
+          sleep 5
+        done
+        exec npm run start:worker:dev
+    volumes:
+      - .:/home/node/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      storage-init:
+        condition: service_completed_successfully
+
   db:
     image: postgres:17
     ports:

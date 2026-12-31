@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 8/11 completed
+**SIs:** 9/11 completed
 
 ### SI-03.1 — Preparar Infraestrutura, Dependências e Configuração
 - **Status:** completed
@@ -58,9 +58,11 @@
   - Videos whose container declares no duration (typical of raw browser `MediaRecorder` WebM) are rejected as `INVALID_VIDEO`, since the plan requires a duration.
 
 ### SI-03.9 — Criar Worker de Vídeo
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 17 passing (video-processing.service.integration-spec.ts: 5, video-processing.processor.spec.ts: 7 unit, video-processing.processor.integration-spec.ts: 4 against Redis, MinIO and FFmpeg, worker.module.spec.ts: 1)
+- **Observations:**
+  - `start:worker:dev` has no hot reload: `nest start --watch` would share `dist/` with the API's own watcher and each would delete the other's output. After changing worker code run `docker compose restart video-worker`.
+  - Known limit: if PostgreSQL is down at the exact moment the last attempt fails, the error is only logged and the video stays `processing`.
 
 ### SI-03.10 — Expor Consulta, Streaming, Download e Thumbnail
 - **Status:** pending
