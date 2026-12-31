@@ -43,11 +43,11 @@ O projeto é um monorepo baseado em containers Docker. Cada subprojeto sobe sua 
 
 - **Frontend** (Next.js 16, App Router + React Server Components) — interface da plataforma. Segue o **modelo BFF**: o navegador nunca chama a API NestJS diretamente; todo tráfego passa por Route Handlers same-origin em `app/api/**`, que fazem proxy server-side para a API.
 - **API** (NestJS 11) — regras de negócio, autenticação (JWT + refresh token rotation), envio de e-mails e acesso ao banco.
-- **Database** (PostgreSQL 17) — usuários, canais e tokens de autenticação.
+- **Database** (PostgreSQL 17) — usuários, canais, vídeos e tokens de autenticação.
 - **Email Service** (Mailpit) — captura os e-mails transacionais (confirmação de conta e recuperação de senha) em uma UI local.
-- **Video Worker** (FFmpeg) — processamento de vídeos *(planejado — Fase 03)*.
-- **Object Storage** (S3/MinIO) — arquivos de vídeo e thumbnails *(planejado — Fase 03)*.
-- **Message Queue** — fila de processamento de vídeos *(planejado — Fase 03)*.
+- **Video Worker** (NestJS + FFmpeg) — processo separado que consome a fila, extrai duração e metadados e gera a thumbnail.
+- **Object Storage** (S3/MinIO) — arquivos de vídeo e thumbnails. O cliente envia e baixa os vídeos direto do storage, por URLs assinadas; os bytes não passam pela API.
+- **Message Queue** (Redis + BullMQ) — fila de processamento de vídeos.
 
 O diagrama de arquitetura completo (C4) está em `docs/diagrams/software-arch.mermaid`.
 
@@ -55,12 +55,15 @@ O diagrama de arquitetura completo (C4) está em `docs/diagrams/software-arch.me
 
 Os dois subprojetos têm stacks Docker **separadas**. Suba primeiro o backend, rode as migrations e depois o frontend.
 
-### 1. Backend (NestJS + PostgreSQL + Mailpit)
+### 1. Backend (NestJS + PostgreSQL + Redis + MinIO + worker + Mailpit)
 
 ```bash
 cd nestjs-project
 
-# Sobe API, banco e Mailpit
+# Cria o arquivo de ambiente (apenas na primeira vez)
+cp .env.example .env
+
+# Sobe API, worker, banco, fila, storage e Mailpit
 docker compose up -d
 
 # Instala dependências (apenas na primeira vez)
@@ -73,6 +76,8 @@ docker compose exec nestjs-api npm run migration:run
 docker compose exec -d nestjs-api npm run start:dev
 ```
 
+O `video-worker` sobe junto com a stack e, na primeira vez, aguarda o `npm install` terminar. Ele não tem hot reload: após alterar o código do worker, rode `docker compose restart video-worker`.
+
 Serviços disponíveis:
 
 | Serviço | URL / Porta |
@@ -80,6 +85,8 @@ Serviços disponíveis:
 | API NestJS | http://localhost:3000 |
 | PostgreSQL | `localhost:5432` (db/user/senha: `streamtube`) |
 | Mailpit (UI de e-mails) | http://localhost:8025 |
+| MinIO (API S3) | http://localhost:9000 |
+| MinIO (console) | http://localhost:9001 (credenciais: `S3_ACCESS_KEY` / `S3_SECRET_KEY` do `.env`) |
 | Swagger (opcional) | http://localhost:3000/api/docs — habilite com `SWAGGER_ENABLED=true` |
 
 ### 2. Frontend (Next.js)
@@ -110,7 +117,7 @@ docker compose exec nestjs-api npm run test:e2e       # end-to-end (HTTP via sup
 docker compose exec nestjs-api npm run test:cov       # cobertura
 ```
 
-Sufixos: `*.spec.ts` (unitário), `*.integration-spec.ts` (integração com banco real), `*.e2e-spec.ts` (end-to-end). Testes de integração/e2e rodam com `--runInBand`.
+Sufixos: `*.spec.ts` (unitário), `*.integration-spec.ts` (integração com banco real), `*.e2e-spec.ts` (end-to-end). Os arquivos de teste compartilham o mesmo banco e rodam um por vez (`maxWorkers: 1` no Jest); não execute `npm test` e `npm run test:e2e` ao mesmo tempo. Os testes de vídeo usam o MinIO, o Redis e o FFmpeg reais, então a stack precisa estar no ar.
 
 ### Frontend (Vitest + Playwright)
 
@@ -124,7 +131,7 @@ Sufixos: `*.test.ts(x)` (unitário), `*.integration.test.ts(x)` (Route Handlers 
 
 ## ✅ Funcionalidades implementadas
 
-**Fase 01 — Configuração base** e **Fase 02 — Autenticação** estão concluídas (backend + frontend).
+**Fase 01 — Configuração base** e **Fase 02 — Autenticação** estão concluídas (backend + frontend). **Fase 03 — Upload e Processamento de Vídeos** está concluída no backend; a interface de vídeo ainda não existe.
 
 ### Autenticação (Fase 02)
 
@@ -151,6 +158,32 @@ Telas e Route Handlers BFF (`next-frontend`):
 
 Segurança: senhas com **Argon2**, **JWT** com `JwtAuthGuard` global (opt-out via `@Public()`), **rotação de refresh token** com detecção de reuso, **rate limiting** (`ThrottlerGuard`) nos endpoints de auth, e sessão no navegador via **iron-session** (cookies HTTP-only).
 
+### Vídeos (Fase 03)
+
+Fluxo de **upload → processamento → streaming**, para arquivos de até **10 GB** nos formatos MP4, MOV, WebM e MKV:
+
+1. O cliente inicia o upload; a API cria o vídeo como `draft` e devolve o ID público usado na URL única.
+2. O cliente pede URLs assinadas e envia as partes direto ao storage (S3 multipart). Se o envio cair, consulta as partes já recebidas e retoma de onde parou.
+3. Ao concluir, a API confere o arquivo no storage, muda o status para `processing` e enfileira o job.
+4. O worker extrai duração e metadados, gera a thumbnail e marca o vídeo como `ready` (ou `error`).
+
+Endpoints da API (`nestjs-project`):
+
+| Método & Rota | Acesso | Descrição |
+|---------------|--------|-----------|
+| `POST /videos` | JWT | Inicia o upload e cria o vídeo como `draft` |
+| `POST /videos/:publicId/upload/parts` | Dono | Assina as URLs das partes |
+| `GET /videos/:publicId/upload/parts` | Dono | Progresso do upload (para retomada) |
+| `POST /videos/:publicId/upload/complete` | Dono | Conclui o upload e enfileira o processamento |
+| `GET /videos/:publicId` | Link | Dados do vídeo |
+| `GET /videos/:publicId/stream` | Link | Streaming (redirect para URL assinada, com suporte a `Range`) |
+| `GET /videos/:publicId/download` | Link | Download do arquivo original |
+| `GET /videos/:publicId/thumbnail` | Link | Thumbnail gerada no processamento |
+
+**Link**: vídeos `ready` são acessíveis a qualquer pessoa com o link. Nos demais status, só o dono consulta os dados; streaming, download e thumbnail ficam disponíveis quando o vídeo chega a `ready`.
+
+Decisões técnicas em `docs/decisions/technical-decisions-phase-03-videos.md`; plano e progresso em `docs/phases/phase-03-videos/`.
+
 ## 🛠️ Estrutura do Projeto
 
 ```
@@ -160,7 +193,9 @@ green-field-ia-project/
 │   ├── phases/                          # Planos e implementação por fase
 │   │   ├── phase-01-configuracao-base/
 │   │   ├── phase-02-auth/               # Auth (backend)
-│   │   └── phase-02-auth-frontend/      # Auth (frontend)
+│   │   ├── phase-02-auth-frontend/      # Auth (frontend)
+│   │   └── phase-03-videos/             # Upload e processamento de vídeos (backend)
+│   ├── decisions/                       # Decisões técnicas por fase
 │   └── diagrams/
 │       └── software-arch.mermaid        # Diagrama de arquitetura (C4)
 ├── nestjs-project/                      # Backend API (NestJS 11)
@@ -168,12 +203,17 @@ green-field-ia-project/
 │   │   ├── auth/                        # Cadastro, login, JWT, refresh, reset de senha
 │   │   ├── users/                       # Entidade e serviço de usuários
 │   │   ├── channels/                    # Canal 1:1 por usuário (nickname do e-mail)
+│   │   ├── videos/                      # Upload, consulta, streaming e download de vídeos
+│   │   ├── video-processing/            # Consumidor da fila e FFmpeg (roda no worker)
+│   │   ├── storage/                     # Cliente S3 e URLs assinadas
+│   │   ├── queue/                       # Conexão com a fila (BullMQ)
+│   │   ├── worker.ts                    # Entrada do processo video-worker
 │   │   ├── mail/                        # Envio de e-mails (templates Handlebars)
 │   │   ├── common/                      # Filtros, pipes e exceptions de domínio
 │   │   ├── config/                      # Configs namespaced (Joi)
 │   │   └── database/                    # data-source, migrations e seeds
 │   ├── test/                            # Testes e2e
-│   ├── compose.yaml                     # Docker Compose (API + PostgreSQL + Mailpit)
+│   ├── compose.yaml                     # Docker Compose (API, worker, PostgreSQL, Redis, MinIO, Mailpit)
 │   └── Dockerfile.dev
 ├── next-frontend/                       # Frontend (Next.js 16, App Router)
 │   ├── app/                             # Rotas, layouts, páginas e Route Handlers BFF
@@ -195,7 +235,7 @@ green-field-ia-project/
 |------|-----------|--------|
 | **01** | Configuração Base do Projeto | ✅ Concluída |
 | **02** | Cadastro, Login e Gerenciamento de Conta | ✅ Concluída |
-| **03** | Upload e Processamento de Vídeos | ⏳ Planejada |
+| **03** | Upload e Processamento de Vídeos | ✅ Concluída (backend) |
 | **04** | Gerenciamento de Vídeos e Canal | ⏳ Planejada |
 | **05** | Página de Visualização do Vídeo | ⏳ Planejada |
 | **06** | Interações Sociais (Likes, Comentários, Inscrições) | ⏳ Planejada |
@@ -210,6 +250,9 @@ Detalhes completos em `docs/project-plan.md`.
 | Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, React Hook Form + Zod, iron-session, openapi-fetch |
 | Backend | NestJS 11, TypeScript, TypeORM, JWT, Argon2, Mailer (Handlebars) |
 | Banco de Dados | PostgreSQL 17 |
+| Fila | Redis 8, BullMQ |
+| Storage | MinIO (compatível com S3), AWS SDK v3 |
+| Processamento de vídeo | FFmpeg |
 | E-mail (dev) | Mailpit |
 | Containerização | Docker, Docker Compose |
 | Testes | Jest, Supertest (backend); Vitest, MSW, Playwright (frontend) |
