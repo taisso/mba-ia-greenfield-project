@@ -18,6 +18,8 @@ import { Public } from '../auth/decorators/public.decorator';
 list() { ... }
 ```
 
+Routes that serve anonymous visitors but show more to a logged-in user opt in with `@OptionalAuth()` instead. The request passes without a token (`@CurrentUser()` is then `undefined`), while a token that is sent must be valid. Example: `nestjs-project/src/videos/videos.controller.ts`.
+
 When you add a new controller anywhere in the project (videos, comments, channels, etc.), decide per-method which routes should be public and annotate them. Forgetting `@Public()` on what should be a public route causes a 401 on calls that should succeed; forgetting it on what should be authenticated is far worse — it leaks a protected endpoint.
 
 Do not invert the convention by trying to apply the JWT guard locally — the guard is global and stays global.
@@ -86,7 +88,7 @@ Error responses must reference the shared `ApiErrorEnvelope` DTO (`nestjs-projec
 
 ### Authenticated endpoints
 
-Protected handlers (those without `@Public()`) must include `@ApiBearerAuth('access-token')` so Swagger UI offers the Authorize button and includes the `Authorization: Bearer …` header in try-it-out calls. Methods marked `@Public()` must **not** carry `@ApiBearerAuth` — that would falsely advertise the endpoint as requiring auth.
+Protected handlers (those without `@Public()`) must include `@ApiBearerAuth('access-token')` so Swagger UI offers the Authorize button and includes the `Authorization: Bearer …` header in try-it-out calls. Methods marked `@OptionalAuth()` also include it, because they accept the header. Methods marked `@Public()` must **not** carry `@ApiBearerAuth` — that would falsely advertise the endpoint as requiring auth.
 
 ```typescript
 @Get('me')

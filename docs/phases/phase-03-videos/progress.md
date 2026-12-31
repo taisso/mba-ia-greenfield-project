@@ -1,11 +1,11 @@
 # phase-03-videos — Progress
 
-**Status:** in_progress
-**SIs:** 10/11 completed
+**Status:** completed
+**SIs:** 11/11 completed
 
 ### SI-03.1 — Preparar Infraestrutura, Dependências e Configuração
 - **Status:** completed
-- **Tests:** 9 passing (env.validation.integration-spec.ts)
+- **Tests:** 8 passing (env.validation.integration-spec.ts)
 - **Observations:**
   - Image `pgsty/minio` ships `mc` and `curl`, so the healthcheck and the `storage-init` one-shot reuse it with no extra image.
   - Redis is not published on the host: only the API, the worker and the tests use it.
@@ -25,10 +25,11 @@
 
 ### SI-03.4 — Criar VideosService (Cadastro, Acesso e Transições)
 - **Status:** completed
-- **Tests:** 34 new passing (public-id.util.spec.ts: 2, videos.service.spec.ts: 16, videos.service.integration-spec.ts: 13, videos.module.spec.ts: 1, channels.service.integration-spec.ts: 2)
+- **Tests:** 38 passing (public-id.util.spec.ts: 8, videos.service.spec.ts: 17 unit, videos.service.integration-spec.ts: 12, videos.module.spec.ts: 1); channels.service.integration-spec.ts: 5
 - **Observations:**
   - `VideosModule` imports `UsersModule` because the `Channel` relation to `User` must be registered in any process that loads `Video`, including the worker.
   - `findForProcessing` takes a shared row lock: the job is published before the completing transaction commits, and the lock makes a fast worker wait for that commit.
+  - Malformed ids answer "not found" without reaching the database, where a null byte would have caused a 500 (added during SI-03.10).
 
 ### SI-03.5 — Criar Fila de Processamento
 - **Status:** completed
@@ -38,7 +39,7 @@
 
 ### SI-03.6 — Expor Início e Retomada do Upload
 - **Status:** completed
-- **Tests:** 41 passing together with SI-03.7 (video-uploads.service.spec.ts: 20 unit, video-uploads.service.integration-spec.ts: 4, videos-upload.e2e-spec.ts: 21 e2e; storage and module suites updated)
+- **Tests:** 47 passing together with SI-03.7 (video-uploads.service.spec.ts: 22 unit, video-uploads.service.integration-spec.ts: 4, videos-upload.e2e-spec.ts: 21 e2e)
 - **Observations:**
   - `filename` and `title` also reject control characters: a null byte would otherwise reach PostgreSQL as a 500. Added to `Validation Rules` in the plan.
   - `test/helpers/create-e2e-app.ts` reproduces the global config of `main.ts` for the videos e2e suites.
@@ -66,10 +67,14 @@
 
 ### SI-03.10 — Expor Consulta, Streaming, Download e Thumbnail
 - **Status:** completed
-- **Tests:** TBD
-- **Observations:** none
+- **Tests:** 33 passing (jwt-auth.guard.spec.ts: 9 unit, video-delivery.service.spec.ts: 8 unit, videos-delivery.e2e-spec.ts: 16 e2e)
+- **Observations:**
+  - The storage serves the content type fixed by the signature, not the one stored: an object saved as `text/html` still comes back as `video/mp4`.
 
 ### SI-03.11 — Validar o Fluxo Completo e Atualizar a Documentação
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 2 passing (videos-pipeline.e2e-spec.ts). Full suite: 279 unit/integration, 91 e2e; `tsc --noEmit`, lint and build clean
+- **Observations:**
+  - Manual check with a valid 10 GiB MP4 against the compiled API and the Compose worker: 160 parts with an interruption and resume after 60, API memory 190 → 191 MB, median API latency 6 ms during the upload, processed in 0.4 s, range at the end of the file answered with 206.
+  - Out of scope, separate task: `openapi:export` runs through `ts-node` without the Swagger CLI plugin, so request DTOs (including the auth ones, before this phase) are exported without properties. Swagger UI on the running server is not affected.
+  - Corrected in the root `CLAUDE.md`: it still described `next-frontend/` as not initialized.

@@ -8,23 +8,35 @@ More info in the project overview: [docs/project-plan.md](docs/project-plan.md)
 
 ## Repository Structure
 
-This is a monorepo with two main areas:
+This is a monorepo with three main areas:
 
-- `nestjs-project/` — Backend API (NestJS 11, TypeScript, Express). Contains modules for users, channels, videos, comments, etc.
+- `nestjs-project/` — Backend API and video worker (NestJS 11, TypeScript, Express). Contains the auth, users, channels, videos and mail modules.
 - `docs/` — Project documentation, architecture diagrams, and planning.
-- `next-frontend/` (Next.js) — not yet initialized
+- `next-frontend/` — Frontend (Next.js). Has the auth screens; there is no video UI yet. See [next-frontend/CLAUDE.md](next-frontend/CLAUDE.md).
 
 ## Architecture (C4 Container Diagram)
 
 See `docs/diagrams/software-arch.mermaid` for the full diagram. Key containers:
 
 - **Frontend** (Next.js) → calls API via REST, streams from Object Storage
-- **API** (Nest.js) → business rules, auth, reads/writes DB, uploads to storage, publishes jobs to queue, sends emails
-- **Video Worker** (FFmpeg) → consumes jobs from queue, processes videos, updates DB and storage
+- **API** (Nest.js) → business rules, auth, reads/writes DB, signs storage URLs, publishes jobs to queue, sends emails
+- **Video Worker** (Nest.js + FFmpeg) → separate process of `nestjs-project/`; consumes jobs from queue, processes videos, updates DB and storage
 - **Database** (PostgreSQL) → users, channels, videos, comments, likes
-- **Object Storage** (S3/MinIO) → video files and thumbnails
-- **Message Queue** (TBD) → video processing job queue
+- **Object Storage** (S3/MinIO) → video files and thumbnails, in a private bucket
+- **Message Queue** (Redis + BullMQ) → video processing job queue
 - **Email Service** (SMTP) → account confirmation and password recovery
+
+## Videos (Fase 03)
+
+Video bytes never go through the API, in either direction:
+
+- **Upload:** the client asks the API for signed URLs and sends the file in parts straight to the object storage (up to 10GB, resumable).
+- **Processing:** completing the upload publishes a job; the worker extracts duration, metadata and a thumbnail.
+- **Playback and download:** the API checks access and redirects (302) to a signed storage URL, which serves range requests (206).
+
+Status lifecycle: `draft → processing → ready | error`. A `ready` video is readable by anyone with its URL; any other status only by its owner.
+
+Endpoints, module structure and configuration: [nestjs-project/CLAUDE.md](nestjs-project/CLAUDE.md) → "Videos". Decisions and plan: `docs/decisions/technical-decisions-phase-03-videos.md` and `docs/phases/phase-03-videos/`.
 
 ## Docker Networking
 
@@ -36,6 +48,8 @@ Inside a container, `localhost` refers to the container itself, not the host mac
 - **Wrong:** `DB_HOST=localhost`
 
 This applies to all environment variables, configuration files, and code that references service hosts.
+
+The one exception is `S3_PUBLIC_ENDPOINT`: it is not used to connect to anything, only to sign the storage URLs handed to clients, so it must be an address that the client can reach (`http://localhost:9000` in development).
 
 ## Working Principles
 

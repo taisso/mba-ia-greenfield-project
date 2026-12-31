@@ -118,3 +118,69 @@ Content-Type: {{contentType}}
   "token": "{{resetToken}}",
   "new_password": "new-password123"
 }
+
+
+###
+# ─────────────────────────────────────────────
+# VÍDEOS
+# ─────────────────────────────────────────────
+
+### 10. Iniciar upload — cria o rascunho
+# size_bytes precisa ser o tamanho exato do arquivo (stat -c %s video.mp4)
+# @name createVideo
+POST {{baseUrl}}/videos
+Authorization: Bearer {{accessToken}}
+Content-Type: {{contentType}}
+
+{
+  "filename": "video.mp4",
+  "content_type": "video/mp4",
+  "size_bytes": 1048576,
+  "title": "Meu vídeo"
+}
+
+
+### 11. Assinar as partes do upload (até 100 por chamada)
+# @name signParts
+@publicId = {{createVideo.response.body.$.video.public_id}}
+POST {{baseUrl}}/videos/{{publicId}}/upload/parts
+Authorization: Bearer {{accessToken}}
+Content-Type: {{contentType}}
+
+{
+  "part_numbers": [1]
+}
+
+
+### 12. Enviar a parte direto ao storage (não passa pela API)
+PUT {{signParts.response.body.$.parts[0].url}}
+
+< ./video.mp4
+
+
+### 13. Progresso do upload — para retomar após uma queda
+GET {{baseUrl}}/videos/{{publicId}}/upload/parts
+Authorization: Bearer {{accessToken}}
+
+
+### 14. Concluir o upload e enfileirar o processamento
+POST {{baseUrl}}/videos/{{publicId}}/upload/complete
+Authorization: Bearer {{accessToken}}
+
+
+### 15. Consultar o vídeo — repetir até status "ready"
+GET {{baseUrl}}/videos/{{publicId}}
+Authorization: Bearer {{accessToken}}
+
+
+### 16. Streaming — redireciona ao storage (206 com Range)
+GET {{baseUrl}}/videos/{{publicId}}/stream
+Range: bytes=0-1023
+
+
+### 17. Download
+GET {{baseUrl}}/videos/{{publicId}}/download
+
+
+### 18. Thumbnail
+GET {{baseUrl}}/videos/{{publicId}}/thumbnail

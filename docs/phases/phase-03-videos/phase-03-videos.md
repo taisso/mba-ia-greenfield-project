@@ -636,22 +636,22 @@ Ordem linear: SI-03.1 → SI-03.2 → SI-03.3 → SI-03.4 → SI-03.5 → SI-03.
 
 ## Deliverables
 
-- [ ] SI-03.1 — Preparar Infraestrutura, Dependências e Configuração
-- [ ] SI-03.2 — Criar StorageModule
-- [ ] SI-03.3 — Criar Entidade Video e Migration
-- [ ] SI-03.4 — Criar VideosService (Cadastro, Acesso e Transições)
-- [ ] SI-03.5 — Criar Fila de Processamento
-- [ ] SI-03.6 — Expor Início e Retomada do Upload
-- [ ] SI-03.7 — Concluir Upload e Enfileirar Processamento
-- [ ] SI-03.8 — Criar FfmpegService
-- [ ] SI-03.9 — Criar Worker de Vídeo
-- [ ] SI-03.10 — Expor Consulta, Streaming, Download e Thumbnail
-- [ ] SI-03.11 — Validar o Fluxo Completo e Atualizar a Documentação
+- [x] SI-03.1 — Preparar Infraestrutura, Dependências e Configuração
+- [x] SI-03.2 — Criar StorageModule
+- [x] SI-03.3 — Criar Entidade Video e Migration
+- [x] SI-03.4 — Criar VideosService (Cadastro, Acesso e Transições)
+- [x] SI-03.5 — Criar Fila de Processamento
+- [x] SI-03.6 — Expor Início e Retomada do Upload
+- [x] SI-03.7 — Concluir Upload e Enfileirar Processamento
+- [x] SI-03.8 — Criar FfmpegService
+- [x] SI-03.9 — Criar Worker de Vídeo
+- [x] SI-03.10 — Expor Consulta, Streaming, Download e Thumbnail
+- [x] SI-03.11 — Validar o Fluxo Completo e Atualizar a Documentação
 
 **Full test suites:**
 
-- [ ] Unit and integration tests pass (`docker compose exec nestjs-api npm test`)
-- [ ] E2E tests pass (`docker compose exec nestjs-api npm run test:e2e`)
-- [ ] Type/compilation check passes (`docker compose exec nestjs-api npx tsc --noEmit`)
-- [ ] Lint passes (`docker compose exec nestjs-api npm run lint`)
-- [ ] Project builds successfully (`docker compose exec nestjs-api npm run build`)
+- [x] Unit and integration tests pass (`docker compose exec nestjs-api npm test`)
+- [x] E2E tests pass (`docker compose exec nestjs-api npm run test:e2e`)
+- [x] Type/compilation check passes (`docker compose exec nestjs-api npx tsc --noEmit`)
+- [x] Lint passes (`docker compose exec nestjs-api npm run lint`)
+- [x] Project builds successfully (`docker compose exec nestjs-api npm run build`)
