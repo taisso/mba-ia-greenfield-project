@@ -1,7 +1,7 @@
 ---
 scope_type: phase
 related_phases: [3]
-status: pending
+status: decided
 date: 2026-12-31
 scope_description: "Video upload and processing: job queue, 10GB upload protocol, object-storage layout and local S3 server, worker topology, FFmpeg tooling, unique video URL, streaming/download delivery, status lifecycle with failure handling, and read-access policy."
 ---
@@ -46,6 +46,8 @@ _Given, not decided here:_ object storage is S3-compatible (MinIO locally, S3 in
 
 **Decision:** A (BullMQ + Redis)
 
+**Libraries:** `@nestjs/bullmq@^11.0.5`, `bullmq@^6.9`, `ioredis@^5.11`
+
 ---
 
 ## TD-02: Upload Protocol for Files up to 10GB
@@ -76,6 +78,11 @@ _Given, not decided here:_ object storage is S3-compatible (MinIO locally, S3 in
 **Recommendation:** **Option A (Presigned multipart)** — the only option where the API's load is independent of file size, and it satisfies the resume requirement using S3's own part listing. The cost is a more elaborate client contract, paid once in Fase 04. Limits: 10GB maximum (10 × 1024³ bytes), 64MiB parts (160 parts at the maximum, far below S3's 10,000), draft created in the same request that opens the upload. Verified in a throwaway spike (2026-12-31) against the TD-04 image: presigned parts, part listing and completion work, and repeating a completion returns `NoSuchUpload`, so an idempotent retry must fall back to checking the object. Contract consequence: two endpoints, `S3_ENDPOINT` (Compose service name, used by API and worker) and `S3_PUBLIC_ENDPOINT` (address the client can reach, used only for signing client URLs).
 
 **Decision:** A (Presigned S3 multipart upload)
+
+**Libraries:** `@aws-sdk/client-s3@^3.1200`, `@aws-sdk/s3-request-presigner@^3.1200`
+
+**Revisions:**
+- 2026-12-31 — Part URLs are signed in batches of up to 100 part numbers per request, and the videos routes carry their own limit of 120 requests per minute per IP. Rationale: the global limit of 10 requests per minute inherited from Fase 02 was meant for auth endpoints and would block a 160-part upload and normal playback (ICC-1). Auth limits are unchanged.
 
 ---
 
@@ -196,6 +203,9 @@ _Given, not decided here:_ object storage is S3-compatible (MinIO locally, S3 in
 
 **Decision:** A (Binaries via `child_process`, signed URL input)
 
+**Revisions:**
+- 2026-12-31 — Accepted formats fixed as MP4, MOV, WebM and MKV: content types `video/mp4`, `video/quicktime`, `video/webm` and `video/x-matroska` on upload, and only the matching FFmpeg demuxers (`mov`, `matroska`) in the worker. Rationale: the allowlist required by this decision had no defined content (AMB-1).
+
 ---
 
 ## TD-07: Unique Video URL Identifier
@@ -313,7 +323,7 @@ _Given, not decided here:_ object storage is S3-compatible (MinIO locally, S3 in
 
 **Recommendation:** **Option A (Public when `ready`)** — it is the plan's stated behaviour, and with no listings in this phase and 64 random bits in the id, the exposure is limited to those who receive the link. Required safeguards: 404 (never 403) for non-`ready` videos seen by anyone but the owner, so existence is not disclosed; public responses carry no storage keys, failure reasons or owner data beyond the channel; the content type is restricted to video on upload and fixed when signing, so storage never serves attacker-chosen HTML. Option B is preferable if nothing may be reachable before an explicit publish.
 
-**Decision:** _[pending]_
+**Decision:** A (`ready` videos readable by anyone with the link; other states only by the owner)
 
 ---
 
@@ -330,4 +340,4 @@ _Given, not decided here:_ object storage is S3-compatible (MinIO locally, S3 in
 | TD-07 | Backend | Unique Video URL Identifier | Random 11-character id + unique constraint | A (Random 11-character base64url id + unique constraint) |
 | TD-08 | Cross-layer | Streaming and Download Delivery | 302 redirect to signed storage URL | A (API authorizes and redirects to a signed storage URL) |
 | TD-09 | Backend | Status Lifecycle and Failure Handling | Four states, retries owned by the queue | A (Four states, retries owned by the queue) |
-| TD-10 | Backend | Read Access Before Visibility Exists | Public when `ready`, owner-only otherwise | _[pending]_ |
+| TD-10 | Backend | Read Access Before Visibility Exists | Public when `ready`, owner-only otherwise | A (Public when `ready`, owner-only otherwise) |

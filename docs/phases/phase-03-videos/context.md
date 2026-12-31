@@ -3,11 +3,12 @@ kind: phase
 name: phase-03-videos
 sources_mtime:
   docs/project-plan.md: "2026-12-31T11:04:15-03:00"
-  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-31T11:30:31-03:00"
+  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-31T11:33:44-03:00"
   docs/decisions/technical-decisions-openapi-docs-nestjs.md: "2026-12-31T11:04:15-03:00"
   docs/phases/phase-01-configuracao-base/context.md: "2026-12-31T11:04:15-03:00"
   docs/phases/phase-02-auth/context.md: "2026-12-31T11:04:15-03:00"
   .claude/skills/testing-guide-nestjs-project/SKILL.md: "2026-12-31T11:04:15-03:00"
+  docs/phases/phase-03-videos/library-refs.md: "2026-12-31T11:33:44-03:00"
 ---
 
 # phase-03-videos — Context
@@ -47,8 +48,8 @@ sources_mtime:
 
 | Ref | Source | Scope | Topic | Status | Decision | Libraries |
 |-----|--------|-------|-------|--------|----------|-----------|
-| phase-03-videos/TD-01 | phase | Backend | Video Processing Queue | decided | A (BullMQ + Redis) | — |
-| phase-03-videos/TD-02 | phase | Cross-layer | Upload Protocol for Files up to 10GB | decided | A (Presigned S3 multipart upload) | — |
+| phase-03-videos/TD-01 | phase | Backend | Video Processing Queue | decided | A (BullMQ + Redis) | `@nestjs/bullmq@^11.0.5`, `bullmq@^6.9`, `ioredis@^5.11` |
+| phase-03-videos/TD-02 | phase | Cross-layer | Upload Protocol for Files up to 10GB | decided | A (Presigned S3 multipart upload) | `@aws-sdk/client-s3@^3.1200`, `@aws-sdk/s3-request-presigner@^3.1200` |
 | phase-03-videos/TD-03 | phase | Backend | Bucket and Object Key Layout | decided | A (One private bucket, keys prefixed by video id) | — |
 | phase-03-videos/TD-04 | phase | Repo-wide | Local S3 Server Image | decided | A (`pgsty/minio`, pinned release tag) | — |
 | phase-03-videos/TD-05 | phase | Backend | Video Worker Topology | decided | A (Separate container, same codebase, dedicated entrypoint) | — |
@@ -56,7 +57,7 @@ sources_mtime:
 | phase-03-videos/TD-07 | phase | Backend | Unique Video URL Identifier | decided | A (Random 11-character base64url id + unique constraint) | — |
 | phase-03-videos/TD-08 | phase | Cross-layer | Streaming and Download Delivery | decided | A (API authorizes and redirects to a signed storage URL) | — |
 | phase-03-videos/TD-09 | phase | Backend | Status Lifecycle and Failure Handling | decided | A (Four states, retries owned by the queue) | — |
-| phase-03-videos/TD-10 | phase | Backend | Read Access Before Visibility Exists | pending | — | — |
+| phase-03-videos/TD-10 | phase | Backend | Read Access Before Visibility Exists | decided | A (`ready` videos readable by anyone with the link; other states only by the owner) | — |
 
 _Source files:_
 
@@ -82,13 +83,16 @@ _Source files:_
 
 **Recommendation:** BullMQ + Redis — the workload is long jobs with retries, exactly what BullMQ's lock renewal and `attempts`/`backoff` cover without custom code, and it has the only first-party NestJS 11 integration of the three. What is lost is the transactional enqueue of pg-boss; TD-09 compensates with an idempotent completion step.
 
-**Libraries:** —
+**Libraries:** `@nestjs/bullmq@^11.0.5`, `bullmq@^6.9`, `ioredis@^5.11`
 
 ### phase-03-videos/TD-02
 
 **Recommendation:** Presigned multipart — the only option where the API's load is independent of file size, and it satisfies the resume requirement using S3's own part listing. The cost is a more elaborate client contract, paid once in Fase 04. Limits: 10GB maximum (10 × 1024³ bytes), 64MiB parts (160 parts at the maximum, far below S3's 10,000), draft created in the same request that opens the upload. Verified in a throwaway spike (2026-12-31) against the TD-04 image: presigned parts, part listing and completion work, and repeating a completion returns `NoSuchUpload`, so an idempotent retry must fall back to checking the object. Contract consequence: two endpoints, `S3_ENDPOINT` (Compose service name, used by API and worker) and `S3_PUBLIC_ENDPOINT` (address the client can reach, used only for signing client URLs).
 
-**Libraries:** —
+**Libraries:** `@aws-sdk/client-s3@^3.1200`, `@aws-sdk/s3-request-presigner@^3.1200`
+
+**Revisions:**
+- 2026-12-31 — Part URLs are signed in batches of up to 100 part numbers per request, and the videos routes carry their own limit of 120 requests per minute per IP. Rationale: the global limit of 10 requests per minute inherited from Fase 02 was meant for auth endpoints and would block a 160-part upload and normal playback (ICC-1). Auth limits are unchanged.
 
 ### phase-03-videos/TD-03
 
@@ -114,6 +118,9 @@ _Source files:_
 
 **Libraries:** —
 
+**Revisions:**
+- 2026-12-31 — Accepted formats fixed as MP4, MOV, WebM and MKV: content types `video/mp4`, `video/quicktime`, `video/webm` and `video/x-matroska` on upload, and only the matching FFmpeg demuxers (`mov`, `matroska`) in the worker. Rationale: the allowlist required by this decision had no defined content (AMB-1).
+
 ### phase-03-videos/TD-07
 
 **Recommendation:** Random 11-character id — meets "short" and "never conflicts" together, and being unguessable matters because Fase 04's unlisted videos are protected only by the link.
@@ -129,6 +136,12 @@ _Source files:_
 ### phase-03-videos/TD-09
 
 **Recommendation:** Four states — covers every state the capabilities name and keeps retry logic in a single place. Policy: 3 attempts with exponential backoff; if enqueueing fails, completion returns an error with the row unchanged and can be safely repeated, since the job uses the video id as `jobId`; abandoned uploads stay `draft` and their stored parts are discarded by the storage's own incomplete-upload expiry.
+
+**Libraries:** —
+
+### phase-03-videos/TD-10
+
+**Recommendation:** Public when `ready` — it is the plan's stated behaviour, and with no listings in this phase and 64 random bits in the id, the exposure is limited to those who receive the link. Required safeguards: 404 (never 403) for non-`ready` videos seen by anyone but the owner, so existence is not disclosed; public responses carry no storage keys, failure reasons or owner data beyond the channel; the content type is restricted to video on upload and fixed when signing, so storage never serves attacker-chosen HTML. Option B is preferable if nothing may be reachable before an explicit publish.
 
 **Libraries:** —
 
