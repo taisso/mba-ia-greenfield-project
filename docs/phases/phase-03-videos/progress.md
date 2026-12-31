@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 2/11 completed
+**SIs:** 3/11 completed
 
 ### SI-03.1 — Preparar Infraestrutura, Dependências e Configuração
 - **Status:** completed
@@ -17,9 +17,11 @@
   - Part URLs sign `content-length`, so the storage itself refuses parts larger or smaller than declared (403).
 
 ### SI-03.3 — Criar Entidade Video e Migration
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 10 passing (video.entity.integration-spec.ts: 7, migrations.integration-spec.ts: 3); 121 passing across the affected modules
+- **Observations:**
+  - `VideosModule` was created here with only the entity registration (planned for SI-03.4): `Channel` now references `Video`, so `autoLoadEntities` needs it registered.
+  - Every suite that lists entities explicitly had to include `Video` for the same reason.
 
 ### SI-03.4 — Criar VideosService (Cadastro, Acesso e Transições)
 - **Status:** pending
