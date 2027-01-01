@@ -3,9 +3,9 @@ kind: phase
 name: phase-03-videos
 test_specs_aware: true
 sources_mtime:
-  docs/phases/phase-03-videos/context.md: "2026-12-31T11:39:31-03:00"
-  docs/phases/phase-03-videos/library-refs.md: "2026-12-31T11:39:31-03:00"
-  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-31T11:35:42-03:00"
+  docs/phases/phase-03-videos/context.md: "2027-01-01T11:29:13-03:00"
+  docs/phases/phase-03-videos/library-refs.md: "2027-01-01T11:29:13-03:00"
+  docs/decisions/technical-decisions-phase-03-videos.md: "2027-01-01T11:29:13-03:00"
   docs/project-plan.md: "2026-12-31T11:04:15-03:00"
   docs/decisions/technical-decisions-openapi-docs-nestjs.md: "2026-12-31T11:04:15-03:00"
 ---
@@ -393,7 +393,7 @@ Tabela `videos`.
 | `processing` | `ready` | Metadados e thumbnail gravados |
 | `processing` | `error` | Arquivo inválido ou tentativas esgotadas |
 
-`ready` e `error` são finais nesta fase. Um upload abandonado permanece `draft`; suas partes são descartadas pela expiração de uploads incompletos do próprio storage.
+`ready` e `error` são finais nesta fase. Um upload abandonado permanece `draft`; suas partes são descartadas pela expiração de uploads incompletos do storage: automática no MinIO local (24 horas, que é também o prazo para retomar o envio) e, no S3 de produção, dependente de uma regra de lifecycle `AbortIncompleteMultipartUpload` no bucket (per `phase-03-videos/TD-09`).
 
 ---
 
