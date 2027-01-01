@@ -3,12 +3,12 @@ kind: phase
 name: phase-03-videos
 sources_mtime:
   docs/project-plan.md: "2026-12-31T11:04:15-03:00"
-  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-31T11:35:42-03:00"
+  docs/decisions/technical-decisions-phase-03-videos.md: "2027-01-01T11:29:13-03:00"
   docs/decisions/technical-decisions-openapi-docs-nestjs.md: "2026-12-31T11:04:15-03:00"
   docs/phases/phase-01-configuracao-base/context.md: "2026-12-31T11:04:15-03:00"
   docs/phases/phase-02-auth/context.md: "2026-12-31T11:04:15-03:00"
   .claude/skills/testing-guide-nestjs-project/SKILL.md: "2026-12-31T11:04:15-03:00"
-  docs/phases/phase-03-videos/library-refs.md: "2026-12-31T11:39:31-03:00"
+  docs/phases/phase-03-videos/library-refs.md: "2027-01-01T11:29:13-03:00"
 ---
 
 # phase-03-videos — Context
@@ -139,6 +139,9 @@ _Source files:_
 
 **Libraries:** —
 
+**Revisions:**
+- 2027-01-01 — The expiry of incomplete uploads depends on the storage: the local MinIO image discards them after 24 hours by default (`stale_uploads_expiry=24h`), which is also the time limit to resume an upload there; an S3 bucket in production needs a lifecycle rule with `AbortIncompleteMultipartUpload` on the `videos/` prefix. Rationale: the recommendation reads as if every storage did this by itself, but S3 keeps the parts, and charges for them, until the upload is completed or aborted.
+
 ### phase-03-videos/TD-10
 
 **Recommendation:** Public when `ready` — it is the plan's stated behaviour, and with no listings in this phase and 64 random bits in the id, the exposure is limited to those who receive the link. Required safeguards: 404 (never 403) for non-`ready` videos seen by anyone but the owner, so existence is not disclosed; public responses carry no storage keys, failure reasons or owner data beyond the channel; the content type is restricted to video on upload and fixed when signing, so storage never serves attacker-chosen HTML. Option B is preferable if nothing may be reachable before an explicit publish.
@@ -179,13 +182,47 @@ _Source files:_
 
 **Libraries:** —
 
+### phase-02-auth/TD-01
+
+**Decision:** B (Argon2id)
+
+**Recommendation:** Argon2id — For a greenfield project in 2026, Argon2id is the OWASP-recommended choice. The native build dependency is a one-time Docker setup cost. The project has no legacy constraints favoring bcrypt. OWASP minimum: 19MiB memory, 2 iterations.
+
+**Libraries:** `argon2@^0.41.x`
+
 ### phase-02-auth/TD-02
 
 **Decision:** B (Custom guards with @nestjs/jwt only)
 
 **Recommendation:** @nestjs/passport — The project plan includes only email/password auth for now, but the plugin architecture costs little and future phases may add social login. Aligns with official NestJS docs, making onboarding and maintenance easier.
 
+**Note:** Decision deliberately diverged from the Recommendation during implementation — custom guards were preferred over `@nestjs/passport` to keep the dependency surface smaller; social login is not on the near-term roadmap, so the plugin-architecture benefit did not justify the extra abstraction layer.
+
 **Libraries:** `@nestjs/jwt@^11.x`
+
+### phase-02-auth/TD-03
+
+**Decision:** A (Refresh Token Rotation)
+
+**Recommendation:** Refresh Token Rotation — Provides the strongest security model with automatic theft detection. The DB write overhead is acceptable for a video platform (auth refresh is infrequent vs. video operations). PostgreSQL is already in the stack, so no new infrastructure needed. Race conditions can be mitigated with a short grace period for the old token.
+
+**Libraries:** —
+
+### phase-02-auth/TD-04
+
+**Decision:** B (Random Opaque Tokens in Database)
+
+**Recommendation:** Random Opaque Tokens in DB — Revocability is important: when a user requests a new password reset, previous tokens should be invalidated. The DB table is trivial to implement, and the tokens table can also serve future needs (e.g., API keys). Keeps email tokens decoupled from the JWT auth system.
+
+**Libraries:** —
+
+### phase-02-auth/TD-05
+
+**Decision:** A (@nestjs-modules/mailer)
+
+**Recommendation:** @nestjs-modules/mailer — Best NestJS integration with minimal boilerplate. Supports SMTP (matching the architecture diagram), works with MailHog/Mailpit for local development without external dependencies, and scales to any SMTP provider in production. Template engine support (Handlebars) simplifies email formatting. No vendor lock-in.
+
+**Libraries:** `@nestjs-modules/mailer@^2.x`, `handlebars@^4.x`
 
 ### phase-02-auth/TD-06
 
@@ -210,6 +247,24 @@ _Source files:_
 **Recommendation:** @nestjs/throttler — Native NestJS integration is decisive: the guard system allows scoping rate limiting to `AuthModule` only via module-level `APP_GUARD`, with `@SkipThrottle()` for exemptions. The project is single-instance with no distributed requirements, so in-memory storage is sufficient. Using express-rate-limit would bypass NestJS's DI and guard lifecycle for no clear benefit.
 
 **Libraries:** `@nestjs/throttler@^6.x`
+
+### phase-02-auth/TD-09
+
+**Decision:** A (JWT)
+
+**Recommendation:** Opaque — Since DB lookup is mandatory (TD-03), JWT signature adds no security value. Opaque tokens are shorter, leak no data, and are simpler to generate.
+
+**Note:** Decision deliberately diverged from the Recommendation — JWT was kept to reuse the access-token signing/verification infrastructure (`@nestjs/jwt`), trading token size and base64-readability for a single token format across the codebase.
+
+**Libraries:** `@nestjs/jwt@^11.0.0`
+
+### phase-02-auth/TD-10
+
+**Decision:** A (`[a-z0-9_]` + `user_<random>` fallback)
+
+**Recommendation:** The platform is a video sharing service with URL-based channel handles. A strict `[a-z0-9_]` allowlist is the simplest and most portable choice: no extra dependencies, no edge cases around hyphen positioning, and the `user_<random>` fallback provides a valid handle even for extreme email prefixes. Hyphens can always be added in a future iteration if user feedback justifies it.
+
+**Libraries:** —
 
 ### openapi-docs-nestjs/TD-01
 

@@ -299,6 +299,9 @@ _Given, not decided here:_ object storage is S3-compatible (MinIO locally, S3 in
 
 **Decision:** A (Four states, retries owned by the queue)
 
+**Revisions:**
+- 2027-01-01 — The expiry of incomplete uploads depends on the storage: the local MinIO image discards them after 24 hours by default (`stale_uploads_expiry=24h`), which is also the time limit to resume an upload there; an S3 bucket in production needs a lifecycle rule with `AbortIncompleteMultipartUpload` on the `videos/` prefix. Rationale: the recommendation reads as if every storage did this by itself, but S3 keeps the parts, and charges for them, until the upload is completed or aborted.
+
 ---
 
 ## TD-10: Read Access Before Visibility Exists
